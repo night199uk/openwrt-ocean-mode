@@ -1,0 +1,32 @@
+{%
+	import { cursor } from 'uci';
+
+	const uci = cursor();
+	const ocean_mode_enabled = uci.get('ocean-mode', 'main', 'enabled') === '1';
+-%}
+{% include('header') %}
+
+{% if (ocean_mode_enabled): %}
+<div class="alert-message error" style="padding: 1em; margin-bottom: 1em;">
+	<h3 style="margin-top: 0;">{{ _('Ocean Mode is enabled') }}</h3>
+	<p>{{ _('Ocean Mode is actively modifying the firewall rules. The rules shown on this page are not the complete effective firewall policy.') }}</p>
+	<p>{{ _('Ocean Mode also restricts DNS resolution to the domains allowed in its configuration.') }}</p>
+	<p>
+		<a class="btn cbi-button cbi-button-action" href="{{ dispatcher.build_url('admin/services/ocean-mode') }}">
+			{{ _('Open Services → Ocean Mode') }}
+		</a>
+	</p>
+	<p>{{ _('Disable Ocean Mode there to restore the normal firewall and DNS policy.') }}</p>
+</div>
+{% endif %}
+
+<div id="view">
+	<div class="spinning">{{ _('Loading view…') }}</div>
+	<script>
+		L.require('ui').then(function(ui) {
+			ui.instantiateView('status/iptables');
+		});
+	</script>
+</div>
+
+{% include('footer') %}

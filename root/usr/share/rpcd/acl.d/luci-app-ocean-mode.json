@@ -1,0 +1,15 @@
+{
+  "luci-app-ocean-mode": {
+    "description": "Allow management of Ocean Mode",
+    "read": {
+      "uci": [ "ocean-mode" ],
+      "file": {
+        "/etc/init.d/ocean-mode": [ "exec" ],
+        "/usr/libexec/ocean-mode": [ "exec" ]
+      }
+    },
+    "write": {
+      "uci": [ "ocean-mode" ]
+    }
+  }
+}

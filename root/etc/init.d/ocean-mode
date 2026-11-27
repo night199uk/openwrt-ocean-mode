@@ -1,0 +1,21 @@
+#!/bin/sh /etc/rc.common
+
+START=95
+STOP=05
+USE_PROCD=1
+
+service_triggers() {
+	procd_add_reload_trigger ocean-mode
+}
+
+start_service() {
+	/usr/libexec/ocean-mode apply
+}
+
+stop_service() {
+	/usr/libexec/ocean-mode disable
+}
+
+reload_service() {
+	/usr/libexec/ocean-mode apply
+}

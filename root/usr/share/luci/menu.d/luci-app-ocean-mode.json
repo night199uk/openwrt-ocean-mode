@@ -1,0 +1,13 @@
+{
+  "admin/services/ocean-mode": {
+    "title": "Ocean Mode",
+    "order": 60,
+    "action": {
+      "type": "view",
+      "path": "ocean_mode"
+    },
+    "depends": {
+      "acl": [ "luci-app-ocean-mode" ]
+    }
+  }
+}

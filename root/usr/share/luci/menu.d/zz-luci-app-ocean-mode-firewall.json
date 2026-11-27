@@ -1,0 +1,25 @@
+{
+  "admin/status/iptables": {
+    "action": {
+      "type": "template",
+      "path": "status/ocean_mode_firewall_iptables"
+    },
+    "depends": {
+      "acl": [ "luci-mod-status-firewall" ],
+      "fs": [
+        { "/usr/sbin/nft": "absent", "/usr/sbin/iptables": "executable" },
+        { "/usr/sbin/nft": "absent", "/usr/sbin/ip6tables": "executable" }
+      ]
+    }
+  },
+  "admin/status/nftables": {
+    "action": {
+      "type": "template",
+      "path": "status/ocean_mode_firewall"
+    },
+    "depends": {
+      "acl": [ "luci-mod-status-firewall" ],
+      "fs": { "/usr/sbin/nft": "executable" }
+    }
+  }
+}

@@ -1,0 +1,268 @@
+#!/bin/sh
+
+set -eu
+
+STATE_DIR=/etc/ocean-mode
+DHCP_BACKUP="$STATE_DIR/dhcp.config"
+DNS_DIR=/etc/dnsmasq.d
+DNS_FILE="$DNS_DIR/ocean-mode.conf"
+NFT_FILE=/tmp/ocean-mode.nft
+IPTABLES_CHAIN=OCEAN_MODE
+
+config_value() {
+	uci -q get "ocean-mode.main.$1" 2>/dev/null || true
+}
+
+enabled() {
+	[ "$(config_value "$1")" = "1" ]
+}
+
+firewall_backend() {
+	if command -v fw4 >/dev/null 2>&1 && command -v nft >/dev/null 2>&1; then
+		printf '%s\n' fw4
+	elif command -v fw3 >/dev/null 2>&1 && command -v iptables >/dev/null 2>&1; then
+		printf '%s\n' fw3
+	else
+		return 1
+	fi
+}
+
+tcp_ports() {
+	ports='80, 443, 465, 587, 993'
+	enabled whatsapp && ports="$ports, 4244, 5222, 5242, 5243"
+	enabled signal && ports="$ports, 5222"
+	enabled imessage && ports="$ports, 2197, 5223"
+	enabled messenger && ports="$ports, 5222"
+	printf '%s\n' "$ports"
+}
+
+udp_ports() {
+	ports=''
+	if enabled whatsapp || enabled signal || enabled imessage; then
+		ports='3478-3497'
+	fi
+	if enabled imessage; then
+		[ -n "$ports" ] && ports="$ports, "
+		ports="${ports}16384-16402"
+	fi
+	printf '%s\n' "$ports"
+}
+
+remove_nft_policy() {
+	nft delete table inet ocean_mode 2>/dev/null || true
+}
+
+install_nft_policy() {
+	tcp_set=$(tcp_ports)
+	udp_set=$(udp_ports)
+	{
+		printf '%s\n' 'table inet ocean_mode {'
+		printf '%s\n' "  set ocean_tcp_ports { type inet_service; elements = { $tcp_set }; }"
+		if [ -n "$udp_set" ]; then
+			printf '%s\n' "  set ocean_udp_ports { type inet_service; flags interval; elements = { $udp_set }; }"
+		fi
+		printf '%s\n' '  chain ocean_forward {'
+		printf '%s\n' '    type filter hook forward priority -150; policy drop;'
+		printf '%s\n' '    ct state established,related accept'
+		printf '%s\n' '    tcp dport @ocean_tcp_ports accept'
+		if [ -n "$udp_set" ]; then
+			printf '%s\n' '    udp dport @ocean_udp_ports accept'
+		fi
+		printf '%s\n' '    ip daddr 192.168.100.1 tcp dport 9200 accept'
+		printf '%s\n' '  }'
+		printf '%s\n' '}'
+	} > "$NFT_FILE"
+
+	remove_nft_policy
+	nft -f "$NFT_FILE"
+	rm -f "$NFT_FILE"
+}
+
+remove_iptables_policy() {
+	for command in iptables ip6tables; do
+		command -v "$command" >/dev/null 2>&1 || continue
+		while "$command" -D FORWARD -j "$IPTABLES_CHAIN" 2>/dev/null; do :; done
+		"$command" -F "$IPTABLES_CHAIN" 2>/dev/null || true
+		"$command" -X "$IPTABLES_CHAIN" 2>/dev/null || true
+	done
+}
+
+add_port_rules() {
+	rule_cmd=$1
+	rule_proto=$2
+	rule_ports=$3
+
+	saved_ifs=$IFS
+	IFS=','
+	for rule_port in $rule_ports; do
+		rule_port=$(printf '%s' "$rule_port" | tr -d ' ' | tr '-' ':')
+		[ -n "$rule_port" ] || continue
+		"$rule_cmd" -A "$IPTABLES_CHAIN" -p "$rule_proto" --dport "$rule_port" -j RETURN
+	done
+	IFS=$saved_ifs
+}
+
+conntrack_match() {
+	ct_cmd=$1
+	if "$ct_cmd" -m conntrack -h >/dev/null 2>&1; then
+		printf '%s\n' conntrack
+		return 0
+	fi
+	if "$ct_cmd" -m state -h >/dev/null 2>&1; then
+		printf '%s\n' state
+		return 0
+	fi
+	return 1
+}
+
+install_iptables_policy() {
+	tcp_set=$(tcp_ports)
+	udp_set=$(udp_ports)
+
+	for command in iptables ip6tables; do
+		command -v "$command" >/dev/null 2>&1 || continue
+		conntrack_match "$command" >/dev/null || {
+			printf 'Ocean Mode: %s lacks conntrack/state match support\n' "$command" >&2
+			return 1
+		}
+	done
+
+	for command in iptables ip6tables; do
+		command -v "$command" >/dev/null 2>&1 || continue
+		ct_match=$(conntrack_match "$command")
+
+		"$command" -N "$IPTABLES_CHAIN" 2>/dev/null || true
+		"$command" -F "$IPTABLES_CHAIN"
+		# RETURN to the calling FORWARD chain so fw3 zone policy, GL.iNet
+		# MAC blocks, and other vendor rules still apply to allowed traffic.
+		if [ "$ct_match" = "conntrack" ]; then
+			"$command" -A "$IPTABLES_CHAIN" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+		else
+			"$command" -A "$IPTABLES_CHAIN" -m state --state ESTABLISHED,RELATED -j RETURN
+		fi
+		add_port_rules "$command" tcp "$tcp_set"
+		if [ -n "$udp_set" ]; then
+			add_port_rules "$command" udp "$udp_set"
+		fi
+		[ "$command" = iptables ] && "$command" -A "$IPTABLES_CHAIN" -d 192.168.100.1 -p tcp --dport 9200 -j RETURN
+		"$command" -A "$IPTABLES_CHAIN" -j DROP
+		"$command" -I FORWARD 1 -j "$IPTABLES_CHAIN"
+	done
+}
+
+install_firewall_policy() {
+	backend=$(firewall_backend) || backend=
+	case "$backend" in
+		fw4) remove_nft_policy; install_nft_policy ;;
+		fw3) remove_iptables_policy; install_iptables_policy ;;
+		*) printf '%s\n' 'Ocean Mode: unsupported firewall backend' >&2; return 1 ;;
+	esac
+}
+
+remove_firewall_policy() {
+	remove_nft_policy
+	remove_iptables_policy
+}
+
+append_domain() {
+	printf 'server=/%s/#\n' "$1" >> "$DNS_FILE"
+}
+
+valid_domain() {
+	case "$1" in
+		''|.*|*.|-*|*-|*..*|*.-*|*-.*|*[!A-Za-z0-9.-]*)
+			return 1
+			;;
+	esac
+	[ "${#1}" -le 253 ]
+}
+
+install_dns_policy() {
+	mkdir -p "$STATE_DIR" "$DNS_DIR"
+	if [ ! -e "$DHCP_BACKUP" ]; then
+		cp /etc/config/dhcp "$DHCP_BACKUP"
+	fi
+
+	cat > "$DNS_FILE" <<'EOF'
+# Managed by luci-app-ocean-mode. Do not edit while Ocean Mode is enabled.
+# An empty server= removes inherited upstreams. The wildcard server=/#/
+# blocks unmatched names even when upstreams are configured in UCI.
+# Specific server=/domain/# entries below still use the standard nameservers.
+server=
+server=/#/
+# Starlink management must remain reachable so Ocean Mode can be disabled.
+server=/starlink.com/34.145.127.1
+# Prevent browsers from bypassing the policy with DNS-over-HTTPS.
+server=/use-application-dns.net/
+EOF
+
+	enabled predictwind && append_domain predictwind.com
+	enabled myradar && append_domain myradar.com
+	enabled noaa && append_domain noaa.gov
+	enabled uscg && { append_domain uscg.gov; append_domain uscg.mil; }
+	enabled aquamaps && { append_domain aquamap.app; append_domain globalterramaps.com; }
+	enabled navionics && { append_domain navionics.com; append_domain garmin.com; }
+	enabled mapbox && append_domain mapbox.com
+	enabled openstreetmap && append_domain openstreetmap.org
+	enabled lyfeoffshore && append_domain lyfeoffshore.com
+	enabled marinetraffic && { append_domain marinetraffic.com; append_domain kpler.com; }
+	enabled aishub && append_domain aishub.net
+	enabled aisstream && append_domain aisstream.io
+	enabled whatsapp && { append_domain whatsapp.com; append_domain whatsapp.net; append_domain wa.me; }
+	enabled signal && { append_domain signal.org; append_domain signal.me; append_domain signal.art; append_domain signal.group; append_domain signal.link; append_domain signal.tube; append_domain signalusers.org; append_domain whispersystems.org; }
+	enabled messenger && { append_domain messenger.com; append_domain fbcdn.net; append_domain fbsbx.com; append_domain web-chat-e2ee.facebook.com; }
+	enabled imessage && { append_domain imessage.apple.com; append_domain push.apple.com; append_domain icloud.com; append_domain pancake.apple.com; append_domain gsa.apple.com; append_domain time.apple.com; append_domain captive.apple.com; append_domain mzstatic.com; append_domain ess.apple.com; }
+	enabled discord && { append_domain discord.gg; append_domain discord.com; append_domain discordapp.com; }
+	enabled noforeignland && append_domain noforeignland.com
+	enabled giphy && append_domain giphy.com
+	enabled bbc && { append_domain bbc.co.uk; append_domain bbc.com; }
+	enabled youtube && { append_domain youtube.com; append_domain googlevideo.com; }
+	enabled victron && append_domain victronenergy.com
+
+	custom_domains=$(uci -q get ocean-mode.main.custom_domains 2>/dev/null || true)
+	for domain in $custom_domains; do
+		domain=${domain#\*.}
+		if valid_domain "$domain"; then
+			append_domain "$domain"
+		else
+			logger -t ocean-mode "Ignoring invalid custom domain: $domain" 2>/dev/null || true
+		fi
+	done
+
+	uci -q set dhcp.@dnsmasq[0].confdir="$DNS_DIR"
+	uci commit dhcp
+}
+
+restore_dns_policy() {
+	rm -f "$DNS_FILE"
+	if [ -e "$DHCP_BACKUP" ]; then
+		cp "$DHCP_BACKUP" /etc/config/dhcp
+		rm -f "$DHCP_BACKUP"
+	fi
+}
+
+restart_dns() {
+	/etc/init.d/dnsmasq restart
+}
+
+disable_policy() {
+	remove_firewall_policy
+	restore_dns_policy
+	restart_dns
+}
+
+apply_policy() {
+	if enabled enabled; then
+		install_dns_policy
+		install_firewall_policy
+		restart_dns
+	else
+		disable_policy
+	fi
+}
+
+case "${1:-apply}" in
+	apply) apply_policy ;;
+	disable) disable_policy ;;
+	*) printf 'Usage: %s {apply|disable}\n' "$0" >&2; exit 2 ;;
+esac
