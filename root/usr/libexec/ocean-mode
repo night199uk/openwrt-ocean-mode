@@ -38,12 +38,15 @@ tcp_ports() {
 
 udp_ports() {
 	ports=''
-	if enabled whatsapp || enabled signal || enabled imessage; then
+	if enabled whatsapp || enabled signal || enabled imessage || enabled teams; then
 		ports='3478-3497'
 	fi
 	if enabled imessage; then
-		[ -n "$ports" ] && ports="$ports, "
-		ports="${ports}16384-16402"
+		ports="$ports, 16384-16402"
+	fi
+	if enabled teams; then
+		# Teams media also uses UDP 443.
+		ports="443, $ports"
 	fi
 	printf '%s\n' "$ports"
 }
@@ -212,6 +215,7 @@ EOF
 	enabled signal && { append_domain signal.org; append_domain signal.me; append_domain signal.art; append_domain signal.group; append_domain signal.link; append_domain signal.tube; append_domain signalusers.org; append_domain whispersystems.org; }
 	enabled messenger && { append_domain messenger.com; append_domain fbcdn.net; append_domain fbsbx.com; append_domain web-chat-e2ee.facebook.com; }
 	enabled imessage && { append_domain imessage.apple.com; append_domain push.apple.com; append_domain icloud.com; append_domain pancake.apple.com; append_domain gsa.apple.com; append_domain time.apple.com; append_domain captive.apple.com; append_domain mzstatic.com; append_domain ess.apple.com; }
+	enabled teams && { append_domain teams.microsoft.com; append_domain teams.cloud.microsoft; append_domain lync.com; append_domain skype.com; append_domain keydelivery.mediaservices.windows.net; append_domain streaming.mediaservices.windows.net; append_domain aka.ms; append_domain adl.windows.com; }
 	enabled discord && { append_domain discord.gg; append_domain discord.com; append_domain discordapp.com; }
 	enabled noforeignland && append_domain noforeignland.com
 	enabled giphy && append_domain giphy.com

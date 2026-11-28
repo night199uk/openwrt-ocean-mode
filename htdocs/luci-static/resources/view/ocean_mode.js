@@ -74,6 +74,7 @@ return view.extend({
 			[ 'signal', _('Signal'), _('Allow Signal services') ],
 			[ 'messenger', _('Messenger'), _('Allow Facebook Messenger services') ],
 			[ 'imessage', _('iMessage'), _('Allow iMessage services') ],
+			[ 'teams', _('Microsoft Teams'), _('Allow Microsoft Teams services') ],
 			[ 'discord', _('Discord'), _('Allow Discord services') ],
 		]);
 
