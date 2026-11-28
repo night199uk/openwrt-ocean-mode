@@ -33,20 +33,31 @@ tcp_ports() {
 	enabled signal && ports="$ports, 5222"
 	enabled imessage && ports="$ports, 2197, 5223"
 	enabled messenger && ports="$ports, 5222"
+	# Wi-Fi Calling: SIP/TLS plus IMAP for visual voicemail.
+	enabled epdg && ports="$ports, 143, 5061"
 	printf '%s\n' "$ports"
 }
 
 udp_ports() {
 	ports=''
+	# Built in ascending order because this set uses interval ranges.
+	enabled teams && ports='443'
+	if enabled epdg; then
+		# Wi-Fi Calling: IPsec IKE and NAT-Traversal.
+		[ -n "$ports" ] && ports="$ports, "
+		ports="${ports}500"
+	fi
 	if enabled whatsapp || enabled signal || enabled imessage || enabled teams; then
-		ports='3478-3497'
+		[ -n "$ports" ] && ports="$ports, "
+		ports="${ports}3478-3497"
+	fi
+	if enabled epdg; then
+		[ -n "$ports" ] && ports="$ports, "
+		ports="${ports}4500"
 	fi
 	if enabled imessage; then
-		ports="$ports, 16384-16402"
-	fi
-	if enabled teams; then
-		# Teams media also uses UDP 443.
-		ports="443, $ports"
+		[ -n "$ports" ] && ports="$ports, "
+		ports="${ports}16384-16402"
 	fi
 	printf '%s\n' "$ports"
 }
@@ -216,6 +227,7 @@ EOF
 	enabled messenger && { append_domain messenger.com; append_domain fbcdn.net; append_domain fbsbx.com; append_domain web-chat-e2ee.facebook.com; }
 	enabled imessage && { append_domain imessage.apple.com; append_domain push.apple.com; append_domain icloud.com; append_domain pancake.apple.com; append_domain gsa.apple.com; append_domain time.apple.com; append_domain captive.apple.com; append_domain mzstatic.com; append_domain ess.apple.com; }
 	enabled teams && { append_domain teams.microsoft.com; append_domain teams.cloud.microsoft; append_domain lync.com; append_domain skype.com; append_domain keydelivery.mediaservices.windows.net; append_domain streaming.mediaservices.windows.net; append_domain aka.ms; append_domain adl.windows.com; }
+	enabled epdg && { append_domain pub.3gppnetwork.org; append_domain att.net; append_domain vzwwo.com; append_domain spcsdns.net; append_domain three.com.hk; append_domain vowifi.jio.com; append_domain crl.t-mobile.com; }
 	enabled discord && { append_domain discord.gg; append_domain discord.com; append_domain discordapp.com; }
 	enabled noforeignland && append_domain noforeignland.com
 	enabled giphy && append_domain giphy.com

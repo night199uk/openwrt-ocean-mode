@@ -75,6 +75,7 @@ return view.extend({
 			[ 'messenger', _('Messenger'), _('Allow Facebook Messenger services') ],
 			[ 'imessage', _('iMessage'), _('Allow iMessage services') ],
 			[ 'teams', _('Microsoft Teams'), _('Allow Microsoft Teams services') ],
+			[ 'epdg', _('Wi-Fi Calling (ePDG)'), _('Allow carrier Wi-Fi calling (IPsec and SIP) services') ],
 			[ 'discord', _('Discord'), _('Allow Discord services') ],
 		]);
 
