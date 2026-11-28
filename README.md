@@ -8,7 +8,7 @@ to return to normal internet.
 
 - [Install Ocean Mode](#installation)
 - [Use Ocean Mode day to day](#using-ocean-mode-day-to-day)
-- [Request a service or report a bug](https://github.com/night199uk/openwrt-starlink-offshore/issues)
+- [Request a service or report a bug](https://github.com/night199uk/openwrt-ocean-mode/issues)
 - [Buy me a coffee](https://www.buymeacoffee.com/night199uk)
 
 ## What Ocean Mode does
@@ -26,7 +26,7 @@ you do not need, so the services you do need stay usable.
   Ocean Mode is turned off.
 - **Your own services.** Add extra domain names under **Custom Domains** if
   something you need is missing, or
-  [request it on GitHub](https://github.com/night199uk/openwrt-starlink-offshore/issues).
+  [request it on GitHub](https://github.com/night199uk/openwrt-ocean-mode/issues).
 
 While Ocean Mode is on, the router's firewall page shows a warning. That is
 normal. Open **Services → Ocean Mode** to change the settings.
@@ -40,7 +40,7 @@ on OpenWrt.
 Ocean Mode is designed to work on **any OpenWrt-enabled router**, not only
 GL.iNet. GL.iNet stock firmware based on OpenWrt 21.02 is supported on an
 experimental basis. If you test Ocean Mode on another router, please
-[open an issue](https://github.com/night199uk/openwrt-starlink-offshore/issues)
+[open an issue](https://github.com/night199uk/openwrt-ocean-mode/issues)
 with the router model and OpenWrt version so we can add it to the supported
 list.
 
@@ -190,7 +190,7 @@ opkg install luci-app-ocean-mode
 5. Click **Save & Apply**.
 6. If a service you need is missing, add its domain name under **Custom
    Domains**, or
-   [request it on GitHub](https://github.com/night199uk/openwrt-starlink-offshore/issues).
+   [request it on GitHub](https://github.com/night199uk/openwrt-ocean-mode/issues).
 7. Test the apps you rely on. If something essential is still missing, turn
    Ocean Mode off, add the service or domain, and turn it back on.
 
@@ -215,7 +215,7 @@ already in the built-in list. Enter the base domain, for example
 `example.com`. Subdomains are included automatically.
 
 If a service should be added for everyone, please
-[open an issue](https://github.com/night199uk/openwrt-starlink-offshore/issues)
+[open an issue](https://github.com/night199uk/openwrt-ocean-mode/issues)
 with the service name and its domain names. Bug reports are welcome there too.
 
 ## Updating Ocean Mode
@@ -247,13 +247,13 @@ opkg upgrade luci-app-ocean-mode
   doing.
 - **You are not sure which version you have:** stop and ask before installing.
 - **Something is broken or a service is missing:**
-  [open an issue on GitHub](https://github.com/night199uk/openwrt-starlink-offshore/issues)
+  [open an issue on GitHub](https://github.com/night199uk/openwrt-ocean-mode/issues)
   and include your router model, OpenWrt version, and what you tried.
 
 ## Getting help
 
 - Issue tracker:
-  <https://github.com/night199uk/openwrt-starlink-offshore/issues>
+  <https://github.com/night199uk/openwrt-ocean-mode/issues>
 - Email: <chris+starlink@problem-child.org>
 
 ## Support the project

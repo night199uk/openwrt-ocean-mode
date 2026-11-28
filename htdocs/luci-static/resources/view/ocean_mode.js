@@ -13,7 +13,7 @@ return view.extend({
 		s = m.section(form.NamedSection, 'main', 'ocean_mode', _('Policy'));
 		s.anonymous = true;
 
-		const issuesUrl = 'https://github.com/night199uk/openwrt-starlink-offshore/issues';
+		const issuesUrl = 'https://github.com/night199uk/openwrt-ocean-mode/issues';
 
 		o = s.option(form.DummyValue, '_feedback', _('Help & feedback'));
 		o.rawhtml = true;
